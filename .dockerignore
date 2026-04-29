@@ -1,0 +1,10 @@
+__pycache__
+*.pyc
+*.pyo
+.env
+.git
+.gitignore
+scripts/
+k8s/
+README.md
+ai_usage.md

@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ETL Pipeline Dashboard</title>
+  <style>
+    :root {
+      --accent:       {{ "#4ade80" if version == "v2" else "#38bdf8" }};
+      --accent-dim:   {{ "#14532d" if version == "v2" else "#0c4a6e" }};
+      --accent-ring:  {{ "#166534" if version == "v2" else "#075985" }};
+      --bg:           #0f172a;
+      --surface:      #1e293b;
+      --surface2:     #162032;
+      --border:       #334155;
+      --text:         #e2e8f0;
+      --muted:        #64748b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── TOP BAR ── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.875rem 2rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-left { display: flex; align-items: center; gap: 0.875rem; }
+
+    .topbar h1 {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .version-badge {
+      padding: 0.18rem 0.65rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-family: monospace;
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid var(--accent-ring);
+      letter-spacing: 0.04em;
+    }
+
+    .topbar-right {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-family: monospace;
+    }
+
+    /* ── STATS ROW ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stat {
+      padding: 1.25rem 1rem;
+      text-align: center;
+      border-right: 1px solid var(--border);
+    }
+
+    .stat:last-child { border-right: none; }
+
+    .stat-value {
+      font-size: 1.9rem;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--accent);
+    }
+
+    .stat-value.blue   { color: #38bdf8; }
+    .stat-value.green  { color: #4ade80; }
+    .stat-value.orange { color: #fb923c; }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-top: 0.35rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* ── MAIN ── */
+    .main { padding: 1.75rem 2rem; }
+
+    .section-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 0.875rem;
+    }
+
+    /* ── PIPELINE GRID ── */
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 0.875rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.625rem;
+      padding: 1.1rem 1.25rem;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+
+    .card:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .card-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.75rem;
+      line-height: 1.4;
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.28rem;
+      padding: 0.18rem 0.6rem;
+      border-radius: 9999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .badge::before { content: "●"; font-size: 0.55rem; }
+
+    .badge.running   { background: #0c4a6e; color: #38bdf8; }
+    .badge.completed { background: #14532d; color: #4ade80; }
+    .badge.pending   { background: #431407; color: #fb923c; }
+
+    .card-records {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-family: monospace;
+    }
+
+    .card-time {
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 0.4rem;
+    }
+
+    /* ── POD BAR ── */
+    .pod-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.625rem;
+      padding: 1.1rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .pod-fields { display: flex; gap: 2.5rem; flex-wrap: wrap; }
+
+    .pod-field label {
+      display: block;
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 0.2rem;
+    }
+
+    .pod-field span {
+      font-family: monospace;
+      font-size: 0.85rem;
+      color: var(--accent);
+    }
+
+    /* ── BUTTONS ── */
+    .btn-group { display: flex; gap: 0.625rem; align-items: center; }
+
+    .btn {
+      padding: 0.45rem 1rem;
+      border-radius: 0.4rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: opacity 0.15s;
+    }
+
+    .btn:hover { opacity: 0.8; }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border-color: var(--border);
+    }
+
+    .btn-ghost.on {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .btn-danger {
+      background: #450a0a;
+      color: #fca5a5;
+      border-color: #7f1d1d;
+    }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      padding: 0.7rem 1.2rem;
+      background: #14532d;
+      color: #4ade80;
+      border: 1px solid #166534;
+      border-radius: 0.5rem;
+      font-size: 0.82rem;
+      display: none;
+      z-index: 999;
+      animation: fadein 0.2s ease;
+    }
+
+    @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="topbar-left">
+      <h1>ETL Pipeline Dashboard</h1>
+      <span class="version-badge">{{ version }}</span>
+    </div>
+    <div class="topbar-right" id="clock">{{ timestamp }}</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-value">{{ pipelines | length }}</div>
+      <div class="stat-label">Total Pipelines</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value blue">{{ running }}</div>
+      <div class="stat-label">Running</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value green">{{ completed }}</div>
+      <div class="stat-label">Completed</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value orange">{{ pending }}</div>
+      <div class="stat-label">Pending</div>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <p class="section-label">Active Pipelines</p>
+    <div class="pipeline-grid">
+      {% for p in pipelines %}
+      <div class="card">
+        <div class="card-name">{{ p.name }}</div>
+        <div class="card-footer">
+          <span class="badge {{ p.status }}">{{ p.status }}</span>
+          <span class="card-records">{{ p.records }} records</span>
+        </div>
+        <div class="card-time">Last run: {{ p.last_run }}</div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <p class="section-label">Pod Info</p>
+    <div class="pod-bar">
+      <div class="pod-fields">
+        <div class="pod-field">
+          <label>Pod Name</label>
+          <span>{{ pod }}</span>
+        </div>
+        <div class="pod-field">
+          <label>Uptime</label>
+          <span>{{ uptime }}</span>
+        </div>
+        <div class="pod-field">
+          <label>Version</label>
+          <span>{{ version }}</span>
+        </div>
+        <div class="pod-field">
+          <label>Namespace</label>
+          <span>default</span>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button id="arBtn" class="btn btn-ghost" onclick="toggleAutoRefresh()">
+          Auto-refresh: OFF
+        </button>
+        <button class="btn btn-danger" onclick="crashPod()">
+          ⚠ Crash this Pod
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    // ── Live clock ──
+    function tick() {
+      const now = new Date();
+      document.getElementById("clock").textContent =
+        now.toISOString().replace("T", " ").slice(0, 19) + " UTC";
+    }
+    setInterval(tick, 1000);
+
+    // ── Auto-refresh (persists across reloads via localStorage) ──
+    let arTimer = null;
+
+    function setAutoRefresh(on) {
+      const btn = document.getElementById("arBtn");
+      if (on) {
+        localStorage.setItem("ar", "1");
+        btn.textContent = "Auto-refresh: ON  (3s)";
+        btn.classList.add("on");
+        arTimer = setInterval(() => location.reload(), 3000);
+      } else {
+        localStorage.removeItem("ar");
+        btn.textContent = "Auto-refresh: OFF";
+        btn.classList.remove("on");
+        clearInterval(arTimer);
+        arTimer = null;
+      }
+    }
+
+    function toggleAutoRefresh() {
+      setAutoRefresh(!localStorage.getItem("ar"));
+    }
+
+    // Resume auto-refresh if it was ON before the reload
+    if (localStorage.getItem("ar")) setAutoRefresh(true);
+
+    // ── Crash pod ──
+    let crashArmed = false;
+
+    function crashPod() {
+      const btn = document.querySelector(".btn-danger");
+
+      if (!crashArmed) {
+        crashArmed = true;
+        btn.textContent = "Click again to confirm";
+        btn.style.background = "#7f1d1d";
+        setTimeout(() => {
+          crashArmed = false;
+          btn.textContent = "⚠ Crash this Pod";
+          btn.style.background = "";
+        }, 3000);
+        return;
+      }
+
+      btn.textContent = "⏳ Crashing…";
+      btn.disabled = true;
+
+      fetch("/crash", { method: "POST" })
+        .then(() => showToast("Pod crash triggered — Kubernetes is restarting it…"))
+        .catch(() => showToast("Pod crash triggered — Kubernetes is restarting it…"));
+
+      setTimeout(() => location.reload(), 5500);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = "✓ " + msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 4000);
+    }
+  </script>
+
+</body>
+</html>
